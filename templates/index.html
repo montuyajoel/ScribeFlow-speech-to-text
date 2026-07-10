@@ -1,0 +1,2131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScribeFlow | Local Speech-to-Text</title>
+    <!-- Outfit & Inter Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-dark: #07080d;
+            --panel-bg: rgba(15, 17, 28, 0.7);
+            --panel-border: rgba(255, 255, 255, 0.06);
+            --panel-hover: rgba(255, 255, 255, 0.08);
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            
+            --accent-purple: #8b5cf6;
+            --accent-purple-glow: rgba(139, 92, 246, 0.35);
+            --accent-blue: #3b82f6;
+            --accent-pink: #d946ef;
+            
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            
+            --font-display: 'Outfit', sans-serif;
+            --font-sans: 'Inter', sans-serif;
+            
+            --shadow-glow: 0 8px 32px 0 rgba(139, 92, 246, 0.15);
+            --glass-blur: blur(16px);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            font-family: var(--font-sans);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* Decorative animated background glows */
+        body::before {
+            content: '';
+            position: absolute;
+            top: -10%;
+            left: -10%;
+            width: 50%;
+            height: 50%;
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.12) 0%, transparent 70%);
+            z-index: -1;
+            filter: blur(80px);
+            pointer-events: none;
+        }
+
+        body::after {
+            content: '';
+            position: absolute;
+            bottom: -10%;
+            right: -10%;
+            width: 50%;
+            height: 50%;
+            background: radial-gradient(circle, rgba(59, 130, 246, 0.1) 0%, transparent 70%);
+            z-index: -1;
+            filter: blur(80px);
+            pointer-events: none;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            backdrop-filter: var(--glass-blur);
+            border-bottom: 1px solid var(--panel-border);
+            background-color: rgba(7, 8, 13, 0.6);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-pink));
+            width: 2.25rem;
+            height: 2.25rem;
+            border-radius: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            box-shadow: 0 0 15px rgba(139, 92, 246, 0.4);
+        }
+
+        .logo-text {
+            font-family: var(--font-display);
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(to right, #ffffff, #d8b4fe);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .system-status {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--panel-border);
+            padding: 0.4rem 0.8rem;
+            border-radius: 9999px;
+            color: var(--text-secondary);
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--success);
+            box-shadow: 0 0 8px var(--success);
+        }
+
+        .main-container {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            gap: 1.5rem;
+            padding: 1.5rem;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        @media (max-width: 1024px) {
+            .main-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Shared Card Styles */
+        .glass-card {
+            background: var(--panel-bg);
+            backdrop-filter: var(--glass-blur);
+            border: 1px solid var(--panel-border);
+            border-radius: 1rem;
+            padding: 1.5rem;
+            box-shadow: var(--shadow-glow);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Sidebar Styling */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            height: fit-content;
+        }
+
+        .section-title {
+            font-family: var(--font-display);
+            font-size: 1.15rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        /* Drag and Drop Zone */
+        .upload-zone {
+            border: 2px dashed rgba(139, 92, 246, 0.3);
+            border-radius: 0.75rem;
+            padding: 2rem 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255, 255, 255, 0.01);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: var(--accent-purple);
+            background: rgba(139, 92, 246, 0.05);
+            box-shadow: 0 0 15px rgba(139, 92, 246, 0.1);
+        }
+
+        .upload-icon {
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+            transition: transform 0.3s ease;
+        }
+
+        .upload-zone:hover .upload-icon {
+            transform: translateY(-5px);
+            color: var(--accent-purple);
+        }
+
+        .upload-text {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+
+        .upload-subtext {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        /* Selected File Card */
+        .file-card {
+            display: none;
+            align-items: center;
+            gap: 0.75rem;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--panel-border);
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            margin-top: 1rem;
+        }
+
+        .file-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .file-name {
+            font-size: 0.85rem;
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .file-size {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .remove-file {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.2s;
+        }
+
+        .remove-file:hover {
+            color: var(--error);
+        }
+
+        /* Model Select Cards */
+        .model-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .model-card {
+            border: 1px solid var(--panel-border);
+            background: rgba(255, 255, 255, 0.02);
+            padding: 0.75rem 1rem;
+            border-radius: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .model-card:hover {
+            background: var(--panel-hover);
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+
+        .model-card.selected {
+            border-color: var(--accent-purple);
+            background: rgba(139, 92, 246, 0.08);
+            box-shadow: 0 0 10px rgba(139, 92, 246, 0.1);
+        }
+
+        .model-info-left {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+
+        .model-name {
+            font-size: 0.9rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .model-desc {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .model-badge {
+            font-size: 0.65rem;
+            padding: 0.1rem 0.4rem;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid var(--panel-border);
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+
+        .model-badge.loaded {
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+            border-color: rgba(16, 185, 129, 0.2);
+        }
+
+        .model-radio {
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border: 1px solid var(--text-muted);
+            border-radius: 50%;
+            outline: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .model-card.selected .model-radio {
+            border-color: var(--accent-purple);
+            background-color: var(--accent-purple);
+        }
+
+        .model-card.selected .model-radio::after {
+            content: '';
+            width: 6px;
+            height: 6px;
+            background-color: white;
+            border-radius: 50%;
+            display: block;
+        }
+
+        /* Action Buttons */
+        .btn {
+            width: 100%;
+            padding: 0.9rem;
+            border: none;
+            border-radius: 0.75rem;
+            font-family: var(--font-sans);
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue));
+            color: white;
+            box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3);
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(139, 92, 246, 0.45);
+        }
+
+        .btn-primary:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* Right Panel (Transcription Content) */
+        .content-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            height: calc(100vh - 120px);
+            min-height: 500px;
+        }
+
+        @media (max-width: 1024px) {
+            .content-panel {
+                height: auto;
+            }
+        }
+
+        /* Welcome Placeholder State */
+        .welcome-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-secondary);
+        }
+
+        .welcome-glow {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.2) 0%, transparent 70%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent-purple);
+            margin-bottom: 1.5rem;
+            animation: pulse-glow 3s infinite alternate;
+        }
+
+        @keyframes pulse-glow {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            100% { transform: scale(1.05); opacity: 1; }
+        }
+
+        .welcome-title {
+            font-family: var(--font-display);
+            font-size: 1.75rem;
+            color: var(--text-primary);
+            margin-bottom: 0.5rem;
+            font-weight: 700;
+        }
+
+        .welcome-desc {
+            max-width: 420px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+        }
+
+        /* Transcription Main State */
+        .transcribe-state {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        /* Player Bar */
+        .player-bar {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--panel-border);
+            padding: 0.75rem 1.25rem;
+            border-radius: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .custom-player {
+            flex: 1;
+            background: transparent;
+            height: 36px;
+            outline: none;
+        }
+
+        .custom-player::-webkit-media-controls-panel {
+            background-color: transparent;
+        }
+
+        .player-title {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 200px;
+        }
+
+        /* Toolbar */
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 0.25rem;
+            border-radius: 0.5rem;
+            border: 1px solid var(--panel-border);
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 0.4rem 1rem;
+            border-radius: 0.35rem;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .tab-btn.active {
+            background: var(--accent-purple);
+            color: white;
+            box-shadow: 0 2px 8px rgba(139, 92, 246, 0.3);
+        }
+
+        .actions-group {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .icon-btn {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--panel-border);
+            color: var(--text-secondary);
+            padding: 0.5rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            font-size: 0.85rem;
+        }
+
+        .icon-btn:hover {
+            background: var(--panel-hover);
+            color: var(--text-primary);
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+
+        .search-box {
+            position: relative;
+            max-width: 200px;
+        }
+
+        .search-input {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--panel-border);
+            color: var(--text-primary);
+            padding: 0.4rem 0.75rem 0.4rem 2rem;
+            border-radius: 0.5rem;
+            font-size: 0.85rem;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .search-input:focus {
+            border-color: var(--accent-purple);
+            background: rgba(139, 92, 246, 0.03);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 0.6rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            pointer-events: none;
+            width: 14px;
+            height: 14px;
+        }
+
+        /* Progress Area */
+        .progress-container {
+            display: none;
+            margin-bottom: 1.5rem;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--panel-border);
+            padding: 1rem;
+            border-radius: 0.75rem;
+        }
+
+        .progress-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .progress-title {
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .progress-spinner {
+            animation: spin 1s linear infinite;
+            color: var(--accent-purple);
+        }
+
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        .progress-bar-bg {
+            background: rgba(255, 255, 255, 0.05);
+            height: 6px;
+            border-radius: 3px;
+            overflow: hidden;
+            width: 100%;
+        }
+
+        .progress-bar-fill {
+            background: linear-gradient(to right, var(--accent-purple), var(--accent-blue));
+            height: 100%;
+            width: 0%;
+            transition: width 0.3s ease;
+            box-shadow: 0 0 8px var(--accent-purple-glow);
+        }
+
+        /* Output Viewers */
+        .viewer-container {
+            flex: 1;
+            overflow-y: auto;
+            border: 1px solid var(--panel-border);
+            background: rgba(0, 0, 0, 0.15);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* AI Study Notes Layout */
+        .notes-view {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            flex: 1;
+            min-height: 0;
+        }
+
+        .notes-layout {
+            display: grid;
+            grid-template-columns: 280px 1fr;
+            gap: 1.5rem;
+            height: 100%;
+            min-height: 0;
+            flex: 1;
+        }
+
+        @media (max-width: 900px) {
+            .notes-layout {
+                grid-template-columns: 1fr;
+                overflow-y: auto;
+            }
+        }
+
+        .notes-config-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--panel-border);
+            border-radius: 0.75rem;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            height: fit-content;
+        }
+
+        .notes-config-title {
+            font-family: var(--font-display);
+            font-size: 1rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .config-field {
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .config-field label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-secondary);
+        }
+
+        .notes-select, .notes-input {
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--panel-border);
+            color: var(--text-primary);
+            padding: 0.55rem 0.75rem;
+            border-radius: 0.5rem;
+            font-family: var(--font-sans);
+            font-size: 0.85rem;
+            outline: none;
+            transition: all 0.2s;
+            width: 100%;
+        }
+
+        .notes-select:focus, .notes-input:focus {
+            border-color: var(--accent-purple);
+            background: rgba(139, 92, 246, 0.03);
+            box-shadow: 0 0 5px rgba(139, 92, 246, 0.2);
+        }
+
+        .notes-output-panel {
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--panel-border);
+            background: rgba(0, 0, 0, 0.25);
+            border-radius: 0.75rem;
+            overflow: hidden;
+            height: 100%;
+            min-height: 0;
+        }
+
+        .notes-output-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 1.25rem;
+            background: rgba(255, 255, 255, 0.02);
+            border-bottom: 1px solid var(--panel-border);
+        }
+
+        .notes-markdown-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1.5rem;
+            font-size: 0.95rem;
+            line-height: 1.8;
+            color: var(--text-primary);
+        }
+
+        /* Markdown styling for study notes */
+        .notes-markdown-body h1 {
+            font-family: var(--font-display);
+            font-size: 1.4rem;
+            font-weight: 700;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            color: var(--text-primary);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding-bottom: 0.25rem;
+        }
+
+        .notes-markdown-body h2 {
+            font-family: var(--font-display);
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-top: 1.25rem;
+            margin-bottom: 0.5rem;
+            color: var(--accent-purple);
+        }
+
+        .notes-markdown-body h3 {
+            font-family: var(--font-display);
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-top: 1rem;
+            margin-bottom: 0.4rem;
+            color: var(--text-primary);
+        }
+
+        .notes-markdown-body p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        .notes-markdown-body ul, .notes-markdown-body ol {
+            margin-bottom: 1rem;
+            padding-left: 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        .notes-markdown-body li {
+            margin-bottom: 0.4rem;
+        }
+
+        .notes-markdown-body blockquote {
+            border-left: 3px solid var(--accent-purple);
+            background: rgba(139, 92, 246, 0.04);
+            padding: 0.75rem 1rem;
+            margin: 1rem 0;
+            border-radius: 0 0.5rem 0.5rem 0;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        .notes-markdown-body strong {
+            color: white;
+            font-weight: 600;
+        }
+
+        .notes-markdown-body code {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 0.1rem 0.3rem;
+            border-radius: 3px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            color: var(--accent-pink);
+        }
+
+
+        /* Segment View Styles */
+        .segments-view {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .segment-row {
+            display: flex;
+            gap: 1.5rem;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid transparent;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .segment-row:hover {
+            background: rgba(255, 255, 255, 0.02);
+            border-color: rgba(255, 255, 255, 0.04);
+        }
+
+        .segment-row.active {
+            background: rgba(139, 92, 246, 0.08);
+            border-color: rgba(139, 92, 246, 0.25);
+            box-shadow: inset 0 0 10px rgba(139, 92, 246, 0.05);
+        }
+
+        .segment-timestamp {
+            font-size: 0.8rem;
+            font-family: monospace;
+            color: var(--accent-purple);
+            font-weight: 600;
+            white-space: nowrap;
+            margin-top: 0.15rem;
+            width: 90px;
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .segment-row .play-icon {
+            opacity: 0;
+            width: 12px;
+            height: 12px;
+            transition: opacity 0.2s;
+        }
+
+        .segment-row:hover .play-icon {
+            opacity: 0.7;
+        }
+
+        .segment-row.active .play-icon {
+            opacity: 1;
+            color: var(--accent-purple);
+        }
+
+        .segment-content {
+            flex: 1;
+            font-size: 0.95rem;
+            line-height: 1.6;
+            color: var(--text-primary);
+        }
+
+        .segment-row.active .segment-content {
+            text-shadow: 0 0 1px rgba(255, 255, 255, 0.5);
+        }
+
+        /* Paragraph View Styles */
+        .paragraph-view {
+            display: none;
+            font-size: 1rem;
+            line-height: 1.8;
+            color: var(--text-primary);
+            white-space: pre-line;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .highlight-word {
+            background-color: rgba(245, 158, 11, 0.25);
+            border-bottom: 1px solid var(--warning);
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+
+        /* Toast notifications */
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: #1e1b4b;
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            color: white;
+            padding: 0.8rem 1.5rem;
+            border-radius: 0.5rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            transform: translateY(150%);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 100;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.1);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.15);
+        }
+
+        /* Dropdown options for export */
+        .dropdown {
+            position: relative;
+            display: inline-block;
+        }
+
+        .dropdown-content {
+            display: none;
+            position: absolute;
+            right: 0;
+            background: #0f111a;
+            border: 1px solid var(--panel-border);
+            min-width: 140px;
+            box-shadow: 0px 8px 16px 0px rgba(0,0,0,0.5);
+            z-index: 20;
+            border-radius: 0.5rem;
+            margin-top: 0.25rem;
+            overflow: hidden;
+        }
+
+        .dropdown-content a {
+            color: var(--text-secondary);
+            padding: 0.6rem 1rem;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+
+        .dropdown-content a:hover {
+            background-color: var(--panel-hover);
+            color: white;
+        }
+
+        .dropdown:hover .dropdown-content {
+            display: block;
+        }
+
+        .empty-search {
+            text-align: center;
+            padding: 3rem;
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-container">
+            <div class="logo-icon">
+                <i data-lucide="mic"></i>
+            </div>
+            <h1 class="logo-text">ScribeFlow</h1>
+        </div>
+        <div class="system-status">
+            <div class="status-dot"></div>
+            <span>Local Engine Offline</span>
+        </div>
+    </header>
+
+    <main class="main-container">
+        <!-- Sidebar Controls -->
+        <div class="sidebar">
+            <!-- Upload Section -->
+            <div class="glass-card">
+                <h2 class="section-title"><i data-lucide="file-audio" style="width: 18px; height: 18px; color: var(--accent-purple);"></i> Audio File</h2>
+                
+                <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+                    <i data-lucide="upload-cloud" class="upload-icon" style="width: 40px; height: 40px;"></i>
+                    <p class="upload-text">Drag & drop your audio file</p>
+                    <p class="upload-subtext">Supports .m4a, .mp3, .wav, .flac (Max 100MB)</p>
+                    <input type="file" id="file-input" accept=".m4a,.mp3,.wav,.ogg,.flac,.aac,.webm">
+                </div>
+
+                <div class="file-card" id="selected-file-card">
+                    <i data-lucide="music" style="color: var(--accent-purple); width: 16px; height: 16px;"></i>
+                    <div class="file-info">
+                        <p class="file-name" id="selected-file-name">filename.m4a</p>
+                        <p class="file-size" id="selected-file-size">0.0 MB</p>
+                    </div>
+                    <button class="remove-file" id="btn-remove-file" title="Remove file">
+                        <i data-lucide="x" style="width: 16px; height: 16px;"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Model Selection -->
+            <div class="glass-card">
+                <h2 class="section-title"><i data-lucide="cpu" style="width: 18px; height: 18px; color: var(--accent-purple);"></i> Whisper Model</h2>
+                <div class="model-grid" id="model-grid">
+                    <!-- Loaded dynamically via JS -->
+                    <div style="text-align: center; color: var(--text-muted); font-size: 0.85rem; padding: 1rem;">
+                        Loading models list...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Trigger Button -->
+            <button class="btn btn-primary" id="btn-transcribe" disabled>
+                <i data-lucide="wand-2"></i> Start Transcribing
+            </button>
+        </div>
+
+        <!-- Main Display Panel -->
+        <div class="glass-card content-panel">
+            
+            <!-- 1. Welcome state -->
+            <div class="welcome-state" id="view-welcome">
+                <div class="welcome-glow">
+                    <i data-lucide="sparkles" style="width: 32px; height: 32px;"></i>
+                </div>
+                <h3 class="welcome-title">Transcribe Audio Locally</h3>
+                <p class="welcome-desc">Upload a file, select your local Whisper model, and click "Start Transcribing". Everything runs locally on your machine and never leaves your device.</p>
+            </div>
+
+            <!-- 2. Active/Completed state -->
+            <div class="transcribe-state" id="view-transcribe">
+                
+                <!-- Progress Header -->
+                <div class="progress-container" id="progress-container">
+                    <div class="progress-header">
+                        <div class="progress-title">
+                            <i data-lucide="loader" class="progress-spinner" style="width: 16px; height: 16px;"></i>
+                            <span id="progress-status-text">Transcribing...</span>
+                        </div>
+                        <span id="progress-percent">0%</span>
+                    </div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" id="progress-bar-fill"></div>
+                    </div>
+                </div>
+
+                <!-- Custom Audio Player Bar -->
+                <div class="player-bar">
+                    <i data-lucide="play-circle" style="color: var(--accent-purple); width: 22px; height: 22px; cursor: pointer;" id="player-status-icon"></i>
+                    <audio id="audio-player" class="custom-player" controls></audio>
+                    <div class="player-title" id="player-file-title">Audio Title</div>
+                </div>
+
+                <!-- Toolbar controls -->
+                <div class="toolbar">
+                    <div class="tabs">
+                        <button class="tab-btn active" id="tab-segments">
+                            <i data-lucide="list-video" style="width: 14px; height: 14px;"></i> Interactive segments
+                        </button>
+                        <button class="tab-btn" id="tab-paragraph">
+                            <i data-lucide="align-left" style="width: 14px; height: 14px;"></i> Paragraph View
+                        </button>
+                        <button class="tab-btn" id="tab-notes">
+                            <i data-lucide="book-open" style="width: 14px; height: 14px;"></i> AI Study Notes
+                        </button>
+                    </div>
+
+                    <div class="actions-group">
+                        <div class="search-box">
+                            <i data-lucide="search" class="search-icon"></i>
+                            <input type="text" class="search-input" id="search-input" placeholder="Search transcript...">
+                        </div>
+
+                        <button class="icon-btn" id="btn-copy" title="Copy to clipboard">
+                            <i data-lucide="copy" style="width: 14px; height: 14px;"></i> Copy
+                        </button>
+
+                        <div class="dropdown">
+                            <button class="icon-btn">
+                                <i data-lucide="download" style="width: 14px; height: 14px;"></i> Export <i data-lucide="chevron-down" style="width: 12px; height: 12px;"></i>
+                            </button>
+                            <div class="dropdown-content">
+                                <a href="#" id="export-txt"><i data-lucide="file-text" style="width: 14px; height: 14px;"></i> Plain Text (.txt)</a>
+                                <a href="#" id="export-srt"><i data-lucide="subtitles" style="width: 14px; height: 14px;"></i> Subtitles (.srt)</a>
+                                <a href="#" id="export-vtt"><i data-lucide="film" style="width: 14px; height: 14px;"></i> WebVTT (.vtt)</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Live Outputs Box -->
+                <div class="viewer-container" id="viewer-container">
+                    
+                    <!-- Segment by Segment List -->
+                    <div class="segments-view" id="segments-view">
+                        <!-- Loaded dynamically -->
+                    </div>
+
+                    <!-- Continuous Block Paragraph -->
+                    <div class="paragraph-view" id="paragraph-view">
+                        <!-- Loaded dynamically -->
+                    </div>
+
+                    <!-- AI Study Notes View -->
+                    <div class="notes-view" id="notes-view">
+                        <div class="notes-layout">
+                            <!-- Left: Config -->
+                            <div class="notes-config-card">
+                                <h3 class="notes-config-title">
+                                    <i data-lucide="settings-2" style="width: 16px; height: 16px; color: var(--accent-purple);"></i> Notes Config
+                                </h3>
+                                
+                                <div class="config-field">
+                                    <label for="notes-provider">AI Provider</label>
+                                    <select id="notes-provider" class="notes-select">
+                                        <option value="ollama">Ollama (Local & Free)</option>
+                                        <option value="openai">OpenAI ChatGPT</option>
+                                    </select>
+                                </div>
+
+                                <div class="config-field" id="ollama-model-field">
+                                    <label for="notes-ollama-model">Ollama Model</label>
+                                    <select id="notes-ollama-model" class="notes-select">
+                                        <!-- Dynamically loaded -->
+                                        <option value="llama3.2:3b">llama3.2:3b</option>
+                                    </select>
+                                </div>
+
+                                <div class="config-field" id="openai-model-field" style="display: none;">
+                                    <label for="notes-openai-model">ChatGPT Model</label>
+                                    <select id="notes-openai-model" class="notes-select">
+                                        <option value="gpt-4o-mini">gpt-4o-mini (Fast & Cost-Effective)</option>
+                                        <option value="gpt-4o">gpt-4o (High Quality & Detailed)</option>
+                                    </select>
+                                </div>
+
+                                <div class="config-field" id="openai-key-field" style="display: none;">
+                                    <label for="notes-openai-key">OpenAI API Key</label>
+                                    <input type="password" id="notes-openai-key" class="notes-input" placeholder="sk-...">
+                                </div>
+
+                                <div class="config-field">
+                                    <label for="notes-template">Note Style / Format</label>
+                                    <select id="notes-template" class="notes-select">
+                                        <option value="guide">Comprehensive Study Guide</option>
+                                        <option value="cornell">Cornell Notes format</option>
+                                        <option value="outline">Hierarchical Outline</option>
+                                        <option value="qa">Q&A & Flashcards</option>
+                                    </select>
+                                </div>
+
+                                <button class="btn btn-primary" id="btn-generate-notes" style="padding: 0.75rem; font-size: 0.9rem; margin-top: 0.5rem;">
+                                    <i data-lucide="sparkles" style="width: 16px; height: 16px;"></i> Generate Notes
+                                </button>
+                            </div>
+
+                            <!-- Right: Streaming Output -->
+                            <div class="notes-output-panel">
+                                <div class="notes-output-header">
+                                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                        <div class="notes-indicator-dot" id="notes-indicator-dot" style="width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted);"></div>
+                                        <span id="notes-status-text" style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 500;">Ready to generate</span>
+                                    </div>
+                                    <div style="display: flex; gap: 0.4rem;">
+                                        <button class="icon-btn" id="btn-copy-notes" disabled style="padding: 0.35rem 0.6rem; font-size: 0.8rem;">
+                                            <i data-lucide="copy" style="width: 12px; height: 12px;"></i> Copy
+                                        </button>
+                                        <button class="icon-btn" id="btn-download-notes" disabled style="padding: 0.35rem 0.6rem; font-size: 0.8rem;">
+                                            <i data-lucide="download" style="width: 12px; height: 12px;"></i> Download .md
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="notes-markdown-body" id="notes-markdown-body">
+                                    <p style="color: var(--text-muted); font-style: italic; text-align: center; margin-top: 3rem;">Click "Generate Notes" to create detailed college study notes using your transcript.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast">
+        <i data-lucide="info" style="width: 16px; height: 16px;"></i>
+        <span id="toast-message">Message here</span>
+    </div>
+
+    <script>
+        // Global variables
+        let selectedFile = null;
+        let selectedModel = 'base';
+        let segments = [];
+        let uploadId = null;
+        let isTranscribing = false;
+        let activeEventSource = null;
+
+        // Initialize icons
+        lucide.createIcons();
+
+        // Elements
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const selectedFileCard = document.getElementById('selected-file-card');
+        const selectedFileName = document.getElementById('selected-file-name');
+        const selectedFileSize = document.getElementById('selected-file-size');
+        const btnRemoveFile = document.getElementById('btn-remove-file');
+        
+        const modelGrid = document.getElementById('model-grid');
+        const btnTranscribe = document.getElementById('btn-transcribe');
+        
+        const viewWelcome = document.getElementById('view-welcome');
+        const viewTranscribe = document.getElementById('view-transcribe');
+        
+        const progressContainer = document.getElementById('progress-container');
+        const progressStatusText = document.getElementById('progress-status-text');
+        const progressPercent = document.getElementById('progress-percent');
+        const progressBarFill = document.getElementById('progress-bar-fill');
+        
+        const audioPlayer = document.getElementById('audio-player');
+        const playerFileTitle = document.getElementById('player-file-title');
+        const playerStatusIcon = document.getElementById('player-status-icon');
+        
+        const tabSegments = document.getElementById('tab-segments');
+        const tabParagraph = document.getElementById('tab-paragraph');
+        const segmentsView = document.getElementById('segments-view');
+        const paragraphView = document.getElementById('paragraph-view');
+        
+        const searchInput = document.getElementById('search-input');
+        const btnCopy = document.getElementById('btn-copy');
+        const exportTxt = document.getElementById('export-txt');
+        const exportSrt = document.getElementById('export-srt');
+        const exportVtt = document.getElementById('export-vtt');
+
+        // Status update
+        function setStatus(text, ok = true) {
+            const statusDot = document.querySelector('.status-dot');
+            const statusText = document.querySelector('.system-status span');
+            statusText.textContent = text;
+            if (ok) {
+                statusDot.style.backgroundColor = 'var(--success)';
+                statusDot.style.boxShadow = '0 0 8px var(--success)';
+            } else {
+                statusDot.style.backgroundColor = 'var(--warning)';
+                statusDot.style.boxShadow = '0 0 8px var(--warning)';
+            }
+        }
+
+        // Show Toast
+        function showToast(message, duration = 3000) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, duration);
+        }
+
+        // Fetch Models Status
+        async function fetchModels() {
+            try {
+                const response = await fetch('/api/models');
+                if (!response.ok) throw new Error("Failed to load models");
+                const models = await response.json();
+                
+                // Set system status online
+                setStatus("Local Engine Online", true);
+                
+                modelGrid.innerHTML = '';
+                models.forEach(model => {
+                    const isSelected = model.id === selectedModel;
+                    const card = document.createElement('div');
+                    card.className = `model-card ${isSelected ? 'selected' : ''}`;
+                    card.dataset.id = model.id;
+                    
+                    card.innerHTML = `
+                        <div class="model-info-left">
+                            <div class="model-name">
+                                ${model.name}
+                                ${model.loaded ? '<span class="model-badge loaded">In RAM</span>' : '<span class="model-badge">Cached</span>'}
+                            </div>
+                            <div class="model-desc">${model.desc}</div>
+                        </div>
+                        <input type="radio" name="model" class="model-radio" ${isSelected ? 'checked' : ''}>
+                    `;
+                    
+                    card.addEventListener('click', () => {
+                        document.querySelectorAll('.model-card').forEach(c => c.classList.remove('selected'));
+                        card.classList.add('selected');
+                        card.querySelector('input').checked = true;
+                        selectedModel = model.id;
+                    });
+                    
+                    modelGrid.appendChild(card);
+                });
+            } catch (err) {
+                console.error(err);
+                setStatus("Backend connection failed", false);
+                modelGrid.innerHTML = `
+                    <div style="text-align: center; color: var(--error); font-size: 0.85rem; padding: 1rem;">
+                        Failed to connect to backend server. Make sure Python app is running.
+                    </div>
+                `;
+            }
+        }
+
+        // Page load initialization
+        fetchModels();
+
+        // Drag and drop handlers
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length > 0) {
+                handleSelectedFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleSelectedFile(e.target.files[0]);
+            }
+        });
+
+        function handleSelectedFile(file) {
+            selectedFile = file;
+            selectedFileName.textContent = file.name;
+            selectedFileSize.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+            
+            selectedFileCard.style.display = 'flex';
+            dropZone.style.display = 'none';
+            btnTranscribe.disabled = false;
+            
+            // Set up player local src immediately
+            const objectUrl = URL.createObjectURL(file);
+            audioPlayer.src = objectUrl;
+            playerFileTitle.textContent = file.name;
+            
+            showToast(`Loaded ${file.name}`);
+        }
+
+        btnRemoveFile.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectedFile = null;
+            uploadId = null;
+            selectedFileCard.style.display = 'none';
+            dropZone.style.display = 'block';
+            btnTranscribe.disabled = true;
+            fileInput.value = '';
+            
+            // Reset player
+            audioPlayer.removeAttribute('src');
+            audioPlayer.load();
+            playerFileTitle.textContent = 'Audio Title';
+            
+            // If transcribing, stop
+            if (isTranscribing) {
+                stopTranscription();
+            }
+            
+            viewWelcome.style.display = 'flex';
+            viewTranscribe.style.display = 'none';
+        });
+
+        // Transcribe click event
+        btnTranscribe.addEventListener('click', async () => {
+            if (!selectedFile) return;
+            
+            // UI state
+            isTranscribing = true;
+            btnTranscribe.disabled = true;
+            viewWelcome.style.display = 'none';
+            viewTranscribe.style.display = 'flex';
+            progressContainer.style.display = 'block';
+            
+            progressStatusText.textContent = "Uploading audio file...";
+            progressPercent.textContent = "0%";
+            progressBarFill.style.width = "0%";
+            
+            // Clear previous outputs
+            segments = [];
+            segmentsView.innerHTML = '';
+            paragraphView.innerHTML = '';
+            
+            try {
+                // 1. Upload file
+                const formData = new FormData();
+                formData.append('file', selectedFile);
+                
+                const uploadResponse = await fetch('/api/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!uploadResponse.ok) {
+                    const errorData = await uploadResponse.json();
+                    throw new Error(errorData.error || "Upload failed");
+                }
+                
+                const uploadData = await uploadResponse.json();
+                uploadId = uploadData.file_id;
+                
+                // 2. Start SSE Transcription
+                startStreamingTranscription(uploadId);
+                
+            } catch (err) {
+                console.error(err);
+                progressStatusText.textContent = "Error: " + err.message;
+                progressBarFill.style.backgroundColor = 'var(--error)';
+                showToast("Transcription failed");
+                isTranscribing = false;
+                btnTranscribe.disabled = false;
+            }
+        });
+
+        function stopTranscription() {
+            if (activeEventSource) {
+                activeEventSource.close();
+                activeEventSource = null;
+            }
+            isTranscribing = false;
+            btnTranscribe.disabled = false;
+        }
+
+        function formatTime(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = Math.floor(seconds % 60);
+            const ms = Math.floor((seconds % 1) * 100);
+            
+            const mStr = String(m).padStart(2, '0');
+            const sStr = String(s).padStart(2, '0');
+            
+            if (h > 0) {
+                return `${String(h).padStart(2, '0')}:${mStr}:${sStr}`;
+            }
+            return `${mStr}:${sStr}`;
+        }
+
+        function startStreamingTranscription(fileId) {
+            progressStatusText.textContent = `Initializing Whisper model '${selectedModel}'... (First time loading might take a minute)`;
+            
+            const sseUrl = `/api/transcribe/${fileId}?model=${selectedModel}`;
+            activeEventSource = new EventSource(sseUrl);
+            
+            activeEventSource.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                
+                if (data.event === 'start') {
+                    progressStatusText.textContent = `Transcribing audio (${data.language.toUpperCase()})...`;
+                    showToast(`Starting transcription in ${data.language.toUpperCase()}`);
+                }
+                else if (data.event === 'progress') {
+                    progressPercent.textContent = `${data.progress}%`;
+                    progressBarFill.style.width = `${data.progress}%`;
+                }
+                else if (data.event === 'segment') {
+                    // Save segment
+                    const segment = {
+                        id: segments.length,
+                        start: data.start,
+                        end: data.end,
+                        text: data.text
+                    };
+                    segments.push(segment);
+                    
+                    // Render in segment list
+                    renderSegment(segment);
+                    
+                    // Render in paragraph block
+                    renderParagraph();
+                }
+                else if (data.event === 'completed') {
+                    progressStatusText.textContent = "Transcription Completed!";
+                    progressPercent.textContent = "100%";
+                    progressBarFill.style.width = "100%";
+                    showToast("Transcription Complete!");
+                    
+                    // Delay hiding the progress bar for better UX
+                    setTimeout(() => {
+                        progressContainer.style.display = 'none';
+                    }, 3000);
+                    
+                    stopTranscription();
+                    fetchModels(); // Refresh RAM load status
+                }
+                else if (data.event === 'error') {
+                    progressStatusText.textContent = "Error: " + data.message;
+                    progressBarFill.style.backgroundColor = 'var(--error)';
+                    showToast("Error occurred during transcription");
+                    stopTranscription();
+                }
+            };
+            
+            activeEventSource.onerror = (err) => {
+                console.error("SSE Error:", err);
+                progressStatusText.textContent = "Connection lost. Retrying...";
+                stopTranscription();
+            };
+        }
+
+        // Render segment row
+        function renderSegment(seg) {
+            const row = document.createElement('div');
+            row.className = 'segment-row';
+            row.id = `seg-${seg.id}`;
+            row.dataset.start = seg.start;
+            row.dataset.end = seg.end;
+            
+            row.innerHTML = `
+                <div class="segment-timestamp">
+                    <i data-lucide="play" class="play-icon"></i>
+                    <span>${formatTime(seg.start)}</span>
+                </div>
+                <div class="segment-content">${highlightSearchTerm(seg.text)}</div>
+            `;
+            
+            row.addEventListener('click', () => {
+                audioPlayer.currentTime = seg.start;
+                audioPlayer.play();
+            });
+            
+            segmentsView.appendChild(row);
+            lucide.createIcons({node: row});
+            
+            // Auto scroll container as new text comes in
+            const viewer = document.getElementById('viewer-container');
+            viewer.scrollTop = viewer.scrollHeight;
+        }
+
+        // Highlight search text helper
+        function highlightSearchTerm(text) {
+            const query = searchInput.value.trim().toLowerCase();
+            if (!query) return text;
+            
+            const index = text.toLowerCase().indexOf(query);
+            if (index === -1) return text;
+            
+            // Simple replace (case preserving highlight)
+            const length = query.length;
+            const originalTerm = text.substr(index, length);
+            return text.split(originalTerm).join(`<span class="highlight-word">${originalTerm}</span>`);
+        }
+
+        // Render paragraph view
+        function renderParagraph() {
+            const query = searchInput.value.trim().toLowerCase();
+            const textContent = segments.map(seg => {
+                return highlightSearchTerm(seg.text);
+            }).join(' ');
+            
+            paragraphView.innerHTML = textContent;
+        }
+
+        // Tabs switching
+        tabSegments.addEventListener('click', () => {
+            tabSegments.classList.add('active');
+            tabParagraph.classList.remove('active');
+            segmentsView.style.display = 'flex';
+            paragraphView.style.display = 'none';
+        });
+
+        tabParagraph.addEventListener('click', () => {
+            tabParagraph.classList.add('active');
+            tabSegments.classList.remove('active');
+            segmentsView.style.display = 'none';
+            paragraphView.style.display = 'block';
+        });
+
+        // Search filtering
+        searchInput.addEventListener('input', () => {
+            const query = searchInput.value.trim().toLowerCase();
+            
+            // Update paragraph view
+            renderParagraph();
+            
+            // Update segment list visibility
+            let matchCount = 0;
+            segments.forEach(seg => {
+                const row = document.getElementById(`seg-${seg.id}`);
+                const textMatches = seg.text.toLowerCase().includes(query);
+                
+                if (textMatches) {
+                    row.style.display = 'flex';
+                    // Re-render text with highlight
+                    row.querySelector('.segment-content').innerHTML = highlightSearchTerm(seg.text);
+                    matchCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+            
+            // Show empty search state if no matches
+            const existingEmpty = document.getElementById('empty-search-msg');
+            if (matchCount === 0 && query !== '') {
+                if (!existingEmpty) {
+                    const emptyMsg = document.createElement('div');
+                    emptyMsg.id = 'empty-search-msg';
+                    emptyMsg.className = 'empty-search';
+                    emptyMsg.innerHTML = `<i data-lucide="search-code" style="margin-bottom: 0.5rem; width: 24px; height: 24px;"></i><p>No results found for "${query}"</p>`;
+                    segmentsView.appendChild(emptyMsg);
+                    lucide.createIcons({node: emptyMsg});
+                }
+            } else if (existingEmpty) {
+                existingEmpty.remove();
+            }
+        });
+
+        // Audio sync with transcript highlight
+        audioPlayer.addEventListener('timeupdate', () => {
+            const currentTime = audioPlayer.currentTime;
+            let activeRow = null;
+            
+            segments.forEach(seg => {
+                const row = document.getElementById(`seg-${seg.id}`);
+                if (row) {
+                    if (currentTime >= seg.start && currentTime <= seg.end) {
+                        row.classList.add('active');
+                        activeRow = row;
+                    } else {
+                        row.classList.remove('active');
+                    }
+                }
+            });
+            
+            // Scroll active segment into view smoothly if playing
+            if (activeRow && !audioPlayer.paused) {
+                activeRow.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        });
+
+        // Toggle play icon based on audio element state
+        audioPlayer.addEventListener('play', () => {
+            playerStatusIcon.setAttribute('data-lucide', 'pause-circle');
+            lucide.createIcons({node: playerStatusIcon.parentNode});
+        });
+
+        audioPlayer.addEventListener('pause', () => {
+            playerStatusIcon.setAttribute('data-lucide', 'play-circle');
+            lucide.createIcons({node: playerStatusIcon.parentNode});
+        });
+
+        playerStatusIcon.addEventListener('click', () => {
+            if (audioPlayer.paused) {
+                audioPlayer.play();
+            } else {
+                audioPlayer.pause();
+            }
+        });
+
+        // Copy plain text to clipboard
+        btnCopy.addEventListener('click', () => {
+            if (segments.length === 0) return;
+            const fullText = segments.map(s => s.text).join(' ');
+            navigator.clipboard.writeText(fullText).then(() => {
+                showToast("Copied to clipboard!");
+            }).catch(err => {
+                showToast("Copy failed: " + err);
+            });
+        });
+
+        // EXPORT FORMAT UTILITIES
+        function downloadFile(content, filename, contentType) {
+            const a = document.createElement("a");
+            const file = new Blob([content], { type: contentType });
+            a.href = URL.createObjectURL(file);
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(a.href);
+        }
+
+        // Export as plain TXT
+        exportTxt.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (segments.length === 0) return;
+            const content = segments.map(s => `[${formatTime(s.start)} - ${formatTime(s.end)}]  ${s.text}`).join('\n');
+            const name = selectedFile.name.rsplit('.', 1)[0] + "_transcript.txt";
+            downloadFile(content, name, "text/plain");
+        });
+
+        // String helper for filename extension split
+        String.prototype.rsplit = function(sep, maxsplit) {
+            const split = this.split(sep);
+            return maxsplit ? [split.slice(0, -maxsplit).join(sep), split.slice(-maxsplit).join(sep)] : split;
+        };
+
+        // Export as SRT (Subtitles)
+        exportSrt.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (segments.length === 0) return;
+            
+            function formatSRTTime(seconds) {
+                const date = new Date(seconds * 1000);
+                const hrs = String(date.getUTCHours()).padStart(2, '0');
+                const mins = String(date.getUTCMinutes()).padStart(2, '0');
+                const secs = String(date.getUTCSeconds()).padStart(2, '0');
+                const ms = String(date.getUTCMilliseconds()).padStart(3, '0');
+                return `${hrs}:${mins}:${secs},${ms}`;
+            }
+
+            let srtContent = "";
+            segments.forEach((s, idx) => {
+                srtContent += `${idx + 1}\n`;
+                srtContent += `${formatSRTTime(s.start)} --> ${formatSRTTime(s.end)}\n`;
+                srtContent += `${s.text}\n\n`;
+            });
+
+            const name = selectedFile.name.rsplit('.', 1)[0] + ".srt";
+            downloadFile(srtContent, name, "text/srt");
+        });
+
+        // Export as WebVTT
+        exportVtt.addEventListener('click', (e) => {
+            e.preventDefault();
+            if (segments.length === 0) return;
+
+            function formatVTTTime(seconds) {
+                const date = new Date(seconds * 1000);
+                const hrs = String(date.getUTCHours()).padStart(2, '0');
+                const mins = String(date.getUTCMinutes()).padStart(2, '0');
+                const secs = String(date.getUTCSeconds()).padStart(2, '0');
+                const ms = String(date.getUTCMilliseconds()).padStart(3, '0');
+                return `${hrs}:${mins}:${secs}.${ms}`;
+            }
+
+            let vttContent = "WEBVTT\n\n";
+            segments.forEach((s, idx) => {
+                vttContent += `${idx + 1}\n`;
+                vttContent += `${formatVTTTime(s.start)} --> ${formatVTTTime(s.end)}\n`;
+                vttContent += `${s.text}\n\n`;
+            });
+
+            const name = selectedFile.name.rsplit('.', 1)[0] + ".vtt";
+            downloadFile(vttContent, name, "text/vtt");
+        });
+
+        // --- AI Study Notes Logic ---
+        const tabNotes = document.getElementById('tab-notes');
+        const notesView = document.getElementById('notes-view');
+        const notesProvider = document.getElementById('notes-provider');
+        const ollamaField = document.getElementById('ollama-model-field');
+        const openaiField = document.getElementById('openai-model-field');
+        const openaiKeyField = document.getElementById('openai-key-field');
+        const notesOpenaiKey = document.getElementById('notes-openai-key');
+        const btnGenerateNotes = document.getElementById('btn-generate-notes');
+        let generatedMarkdown = "";
+
+        // Toggle provider fields
+        notesProvider.addEventListener('change', () => {
+            const provider = notesProvider.value;
+            if (provider === 'ollama') {
+                ollamaField.style.display = 'flex';
+                openaiField.style.display = 'none';
+                openaiKeyField.style.display = 'none';
+                fetchOllamaModels();
+            } else {
+                ollamaField.style.display = 'none';
+                openaiField.style.display = 'flex';
+                openaiKeyField.style.display = 'flex';
+            }
+        });
+
+        // Load saved OpenAI Key
+        const savedKey = localStorage.getItem('sflow_openai_key');
+        if (savedKey) {
+            notesOpenaiKey.value = savedKey;
+        }
+
+        // Save OpenAI Key on input
+        notesOpenaiKey.addEventListener('input', () => {
+            localStorage.setItem('sflow_openai_key', notesOpenaiKey.value.trim());
+        });
+
+        // Tabs switching including notes tab
+        tabNotes.addEventListener('click', () => {
+            tabNotes.classList.add('active');
+            tabSegments.classList.remove('active');
+            tabParagraph.classList.remove('active');
+            
+            segmentsView.style.display = 'none';
+            paragraphView.style.display = 'none';
+            notesView.style.display = 'flex';
+            
+            // Adjust search bar visibility (hide in notes view)
+            document.querySelector('.search-box').style.visibility = 'hidden';
+            
+            // Fetch models if Ollama is selected
+            if (notesProvider.value === 'ollama') {
+                fetchOllamaModels();
+            }
+        });
+
+        // Restore search bar visibility when leaving notes tab
+        tabSegments.addEventListener('click', () => {
+            notesView.style.display = 'none';
+            document.querySelector('.search-box').style.visibility = 'visible';
+        });
+
+        tabParagraph.addEventListener('click', () => {
+            notesView.style.display = 'none';
+            document.querySelector('.search-box').style.visibility = 'visible';
+        });
+
+        // Fetch local Ollama models list
+        async function fetchOllamaModels() {
+            const select = document.getElementById('notes-ollama-model');
+            try {
+                const response = await fetch('/api/ollama-models');
+                if (!response.ok) throw new Error();
+                const models = await response.json();
+                
+                select.innerHTML = '';
+                if (models.length === 0) {
+                    select.innerHTML = '<option value="">No models running (check Ollama)</option>';
+                    return;
+                }
+                
+                models.forEach(model => {
+                    const opt = document.createElement('option');
+                    opt.value = model;
+                    opt.textContent = model;
+                    if (model.includes('llama3.2') || model.includes('llama3.2:3b')) {
+                        opt.selected = true;
+                    }
+                    select.appendChild(opt);
+                });
+            } catch (err) {
+                select.innerHTML = '<option value="">Failed to connect to Ollama</option>';
+            }
+        }
+
+        // Generate Notes Click
+        btnGenerateNotes.addEventListener('click', streamGenerateNotes);
+
+        async function streamGenerateNotes() {
+            const provider = notesProvider.value;
+            const model = provider === 'ollama' ? 
+                document.getElementById('notes-ollama-model').value : 
+                document.getElementById('notes-openai-model').value;
+            const apiKey = notesOpenaiKey.value.trim();
+            const template = document.getElementById('notes-template').value;
+            
+            const transcriptText = segments.map(s => s.text).join(' ');
+            if (!transcriptText) {
+                showToast("Please transcribe an audio file first!");
+                return;
+            }
+            
+            const markdownBody = document.getElementById('notes-markdown-body');
+            const statusText = document.getElementById('notes-status-text');
+            const indicator = document.getElementById('notes-indicator-dot');
+            const btnCopyNotes = document.getElementById('btn-copy-notes');
+            const btnDownloadNotes = document.getElementById('btn-download-notes');
+            
+            // Reset UI
+            markdownBody.innerHTML = '<p style="color: var(--text-secondary); font-style: italic;">Connecting to AI model and generating study notes... (Ollama may take a moment to load the model)</p>';
+            statusText.textContent = "Connecting...";
+            indicator.style.background = 'var(--warning)';
+            btnGenerateNotes.disabled = true;
+            btnCopyNotes.disabled = true;
+            btnDownloadNotes.disabled = true;
+            
+            generatedMarkdown = "";
+            
+            try {
+                const response = await fetch('/api/generate-notes', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        text: transcriptText,
+                        provider,
+                        model,
+                        api_key: apiKey,
+                        template
+                    })
+                });
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(errorText || "Notes generation failed");
+                }
+                
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                
+                statusText.textContent = "Writing notes...";
+                
+                let buffer = "";
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    
+                    // Keep the last partial line in buffer
+                    buffer = lines.pop();
+                    
+                    for (const line of lines) {
+                        const trimmed = line.trim();
+                        if (trimmed.startsWith('data: ')) {
+                            const jsonStr = trimmed.substring(6);
+                            try {
+                                const data = JSON.parse(jsonStr);
+                                if (data.error) {
+                                    throw new Error(data.error);
+                                }
+                                if (data.content) {
+                                    generatedMarkdown += data.content;
+                                    markdownBody.innerHTML = parseMarkdown(generatedMarkdown);
+                                    // Auto scroll
+                                    markdownBody.scrollTop = markdownBody.scrollHeight;
+                                }
+                            } catch (e) {
+                                if (e.message && e.message.includes("OpenAI Error")) {
+                                    throw e;
+                                }
+                            }
+                        }
+                    }
+                }
+                
+                // Process any remaining text in buffer
+                if (buffer.trim().startsWith('data: ')) {
+                    const jsonStr = buffer.trim().substring(6);
+                    try {
+                        const data = JSON.parse(jsonStr);
+                        if (data.content) {
+                            generatedMarkdown += data.content;
+                            markdownBody.innerHTML = parseMarkdown(generatedMarkdown);
+                        }
+                    } catch (e) {}
+                }
+                
+                statusText.textContent = "Completed";
+                indicator.style.background = 'var(--success)';
+                showToast("Study notes generated!");
+                btnCopyNotes.disabled = false;
+                btnDownloadNotes.disabled = false;
+                
+            } catch (err) {
+                console.error(err);
+                statusText.textContent = "Failed";
+                indicator.style.background = 'var(--error)';
+                markdownBody.innerHTML = `<p style="color: var(--error); font-weight: 500;">Error generating notes: ${err.message}</p>
+                <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 0.5rem;">If using Ollama, make sure Ollama is running and the model is downloaded (\`ollama run ${model || 'llama3.2:3b'}\`). If using OpenAI, verify your API key is correct.</p>`;
+                showToast("Generation failed");
+            } finally {
+                btnGenerateNotes.disabled = false;
+                lucide.createIcons({node: markdownBody});
+            }
+        }
+
+        // Copy notes
+        document.getElementById('btn-copy-notes').addEventListener('click', () => {
+            if (!generatedMarkdown) return;
+            navigator.clipboard.writeText(generatedMarkdown).then(() => {
+                showToast("Markdown copied to clipboard!");
+            }).catch(err => {
+                showToast("Copy failed: " + err);
+            });
+        });
+
+        // Download notes as .md file
+        document.getElementById('btn-download-notes').addEventListener('click', () => {
+            if (!generatedMarkdown) return;
+            const name = (selectedFile ? selectedFile.name.rsplit('.', 1)[0] : "lecture") + "_study_notes.md";
+            downloadFile(generatedMarkdown, name, "text/markdown");
+        });
+
+        // Simple Markdown to HTML parser
+        function parseMarkdown(md) {
+            if (!md) return '';
+            let html = md;
+            
+            // Escape HTML tags to prevent XSS (allowing markdown tags we inject later)
+            html = html
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+            
+            // Blockquotes (pre-processed line by line)
+            html = html.split('\n').map(line => {
+                if (line.trim().startsWith('&gt; ')) {
+                    return `<blockquote>${line.trim().substring(5)}</blockquote>`;
+                }
+                return line;
+            }).join('\n');
+            
+            // Headers
+            html = html.replace(/^#\s+(.+)$/gm, '<h1>$1</h1>');
+            html = html.replace(/^##\s+(.+)$/gm, '<h2>$1</h2>');
+            html = html.replace(/^###\s+(.+)$/gm, '<h3>$1</h3>');
+            
+            // Bold
+            html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            html = html.replace(/__(.*?)__/g, '<strong>$1</strong>');
+            
+            // Italic
+            html = html.replace(/\*(.*?)\*/g, '<em>$1</em>');
+            html = html.replace(/_(.*?)_/g, '<em>$1</em>');
+            
+            // Code block / Inline code
+            html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+            
+            // Group lists and clean up paragraphs
+            const parts = html.split(/\n\s*\n/);
+            const rendered = parts.map(p => {
+                p = p.trim();
+                if (!p) return '';
+                if (p.startsWith('<h1>') || p.startsWith('<h2>') || p.startsWith('<h3>') || p.startsWith('<blockquote>')) {
+                    return p;
+                }
+                
+                // Bullet points
+                if (p.startsWith('- ') || p.startsWith('* ')) {
+                    const items = p.split(/\n[-*]\s+/).map(item => {
+                        const val = item.replace(/^[-*]\s+/, '').trim();
+                        return val ? `<li>${val}</li>` : '';
+                    }).filter(v => v).join('');
+                    return `<ul>${items}</ul>`;
+                }
+                
+                // Numbered lists
+                if (/^\d+\.\s+/.test(p)) {
+                    const items = p.split(/\n\d+\.\s+/).map(item => {
+                        const val = item.replace(/^\d+\.\s+/, '').trim();
+                        return val ? `<li>${val}</li>` : '';
+                    }).filter(v => v).join('');
+                    return `<ol>${items}</ol>`;
+                }
+                
+                return `<p>${p.replace(/\n/g, '<br>')}</p>`;
+            }).join('');
+            
+            return rendered;
+        }
+    </script>
+</body>
+</html>
